@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Chip Schnelltest</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Kleine Testseite mit einem Platzhalter-KI-Chip aus sechs Schichten in 3D. Man kann den Chip drehen, die Schichten auseinanderfahren lassen und eine Schicht antippen, um sie zu markieren und ein Textfeld zu sehen. Gedacht zum Ausprobieren auf Handy und Tablet. Explosionsdiagramm, three.js-Prototyp.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  /* Layout: Bühne mit dem Chip links, Infofeld und Schichtliste rechts; auf dem Handy untereinander. */
+  :root {
+    --bg: #ECEEF1;
+    --surface: #FFFFFF;
+    --fg: #14191F;
+    --muted: #5A6470;
+    --line: #D2D7DD;
+    --accent: #D9531A;
+    --accent-fg: #FFFFFF;
+    --stage-a: #F8F9FB;
+    --stage-b: #DDE1E7;
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1318;
+      --surface: #171C23;
+      --fg: #E7EAEE;
+      --muted: #9BA5B1;
+      --line: #2A323C;
+      --accent: #FF8244;
+      --accent-fg: #1B0E06;
+      --stage-a: #1E252E;
+      --stage-b: #0E1217;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1318;
+    --surface: #171C23;
+    --fg: #E7EAEE;
+    --muted: #9BA5B1;
+    --line: #2A323C;
+    --accent: #FF8244;
+    --accent-fg: #1B0E06;
+    --stage-a: #1E252E;
+    --stage-b: #0E1217;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    padding-block: 20px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 4px 0 6px; font-family: var(--font-display); font-weight: 600; font-size: clamp(26px, 5vw, 36px); line-height: 1.1; text-wrap: balance; }
+  .lede { margin: 0; max-width: 60ch; color: var(--muted); }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+  .stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    max-width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, var(--stage-a), var(--stage-b));
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 760px) { .stage { aspect-ratio: 4 / 5; } }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .hint {
+    position: absolute; left: 12px; bottom: 10px;
+    font-size: 12px; color: var(--muted);
+    pointer-events: none; transition: opacity 0.4s;
+  }
+  .hint.gone { opacity: 0; }
+  .fail { margin: 0; padding: 24px; color: var(--fg); }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .btn {
+    min-height: 44px; padding: 0 16px;
+    font: 500 14px var(--font-body);
+    color: var(--fg); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn:focus-visible, .layer-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fps { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-height: 190px; }
+  .label { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .card h2 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.2; }
+  .card p { margin: 0; }
+  .res { margin: 14px 0 0; display: grid; gap: 6px; }
+  .res div { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
+  .res dt { color: var(--muted); }
+  .res dd { margin: 0; font-style: italic; color: var(--muted); text-align: right; }
+
+  .layers ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .layer-btn {
+    width: 100%; min-height: 44px; padding: 0 12px;
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    font: 500 14px var(--font-body); color: var(--fg);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .layer-btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,0.25); }
+  .note { margin: 0; font-size: 13px; color: var(--muted); max-width: 55ch; }
+</style>
+
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Prototyp mit Platzhalter-Modell</p>
+    <h1>Chip Schnelltest</h1>
+    <p class="lede">Sechs einfache Schichten statt deines Blender-Modells. Probiere auf Handy und Tablet aus, ob Auseinanderfahren, Antippen und Textfeld flüssig laufen.</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage-col" aria-label="3D-Ansicht">
+      <div class="stage" id="stage">
+        <canvas id="gl" aria-label="3D-Ansicht des Chips, ziehen zum Drehen, Schicht antippen zum Auswählen"></canvas>
+        <div class="hint" id="hint">Ziehen zum Drehen · Schicht antippen</div>
+      </div>
+      <div class="controls">
+        <button id="btn-explode" type="button" class="btn primary">Auseinanderfahren</button>
+        <button id="btn-spin" type="button" class="btn" aria-pressed="true">Drehen: an</button>
+        <span class="fps" id="fps">– FPS</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card" aria-live="polite">
+        <p class="label" id="info-kicker">Keine Schicht gewählt</p>
+        <h2 id="info-title">Tippe eine Schicht an</h2>
+        <p id="info-text">Zieh den Chip zum Drehen. Beim Antippen wird eine Schicht markiert, die anderen werden blasser.</p>
+        <dl class="res" id="info-res" hidden>
+          <div><dt>Energie</dt><dd>noch recherchieren</dd></div>
+          <div><dt>Wasser</dt><dd>noch recherchieren</dd></div>
+          <div><dt>Rohstoffe</dt><dd>noch recherchieren</dd></div>
+        </dl>
+      </div>
+      <div class="layers">
+        <p class="label">Schichten, von oben nach unten</p>
+        <ul id="layer-list"></ul>
+      </div>
+      <p class="note">Schichten, Texte und Ressourcenzahlen sind Platzhalter und nicht recherchiert.</p>
+    </aside>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var stage = document.getElementById('stage');
+  var canvas = document.getElementById('gl');
+  var T = window.THREE;
+  if (!T) { stage.innerHTML = '<p class="fail">three.js konnte nicht geladen werden. Prüfe die Internetverbindung.</p>'; return; }
+
+  var renderer;
+  try { renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true }); }
+  catch (e) { stage.innerHTML = '<p class="fail">WebGL wird auf diesem Gerät nicht unterstützt.</p>'; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  var scene = new T.Scene();
+  var camera = new T.PerspectiveCamera(36, 1, 0.1, 100);
+  scene.add(new T.HemisphereLight(0xffffff, 0x4a5563, 0.95));
+  var key = new T.DirectionalLight(0xffffff, 0.9); key.position.set(5, 8, 6); scene.add(key);
+  var rim = new T.DirectionalLight(0xbfd2ff, 0.45); rim.position.set(-6, 3, -5); scene.add(rim);
+
+  var HIGHLIGHT = 0xFF7A33;
+  var STEP = 0.62;
+
+  var LAYERS = [
+    { name: 'Kühldeckel', color: 0xB9C1CA, detail: 0xD6DCE2, base: 0.37,
+      text: 'Metalldeckel, der die Abwärme des Chips aufnimmt und an den Kühler weitergibt.' },
+    { name: 'Wärmeleitschicht', color: 0x7E8A98, base: 0.275,
+      text: 'Dünne Schicht zwischen Rechen-Die und Deckel. Sie leitet Wärme besser als Luft.' },
+    { name: 'Rechen-Die', color: 0x34456B, detail: 0x6C8AD6, base: 0.20,
+      text: 'Hier rechnet die KI. Das Silizium-Die entsteht in der Chipfertigung, die viel Strom und Reinstwasser braucht.' },
+    { name: 'Speicher-Stapel', color: 0x2F8090, base: 0.21,
+      text: 'Schnell angebundener Arbeitsspeicher direkt neben dem Rechen-Die.' },
+    { name: 'Interposer', color: 0xB08D57, base: 0.105,
+      text: 'Verbindet Rechen-Die und Speicher über sehr kurze Leitungen.' },
+    { name: 'Substrat', color: 0x2D6A4F, detail: 0x1E2328, base: 0.0,
+      text: 'Trägerplatine, die den Chip mit der Hauptplatine verbindet.' }
+  ];
+
+  function mk(color) { return new T.MeshStandardMaterial({ color: color, metalness: 0.4, roughness: 0.5 }); }
+  function addBox(g, m, w, h, d, x, y, z) {
+    var mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+    mesh.position.set(x || 0, y || 0, z || 0);
+    g.add(mesh);
+  }
+
+  var root = new T.Group();
+  scene.add(root);
+  var groups = [], mats = [];
+
+  LAYERS.forEach(function (L, i) {
+    var g = new T.Group();
+    g.userData.layer = i;
+    var m = mk(L.color), m2 = L.detail ? mk(L.detail) : null;
+    var x, z;
+    if (i === 0) {
+      addBox(g, m, 3.2, 0.16, 2.4, 0, 0, 0);
+      addBox(g, m2, 2.2, 0.06, 1.6, 0, 0.11, 0);
+    } else if (i === 1) {
+      addBox(g, m, 1.7, 0.03, 1.7, 0, 0, 0);
+    } else if (i === 2) {
+      addBox(g, m, 1.5, 0.12, 1.5, 0, 0, 0);
+      for (x = -0.51; x < 0.6; x += 0.34) for (z = -0.51; z < 0.6; z += 0.34) addBox(g, m2, 0.26, 0.03, 0.26, x, 0.075, z);
+    } else if (i === 3) {
+      [-1.35, 1.35].forEach(function (px) { [-0.45, 0.45].forEach(function (pz) { addBox(g, m, 0.55, 0.14, 0.75, px, 0, pz); }); });
+    } else if (i === 4) {
+      addBox(g, m, 3.8, 0.07, 2.4, 0, 0, 0);
+    } else {
+      addBox(g, m, 4.4, 0.14, 3.0, 0, 0, 0);
+      [-2.05, 2.05].forEach(function (px) { [-1.1, -0.4, 0.4, 1.1].forEach(function (pz) { addBox(g, m2, 0.18, 0.08, 0.1, px, 0.11, pz); }); });
+    }
+    g.position.y = L.base;
+    root.add(g);
+    groups.push(g);
+    mats.push(m2 ? [m, m2] : [m]);
+  });
+  root.rotation.set(0.12, -0.6, 0);
+
+  /* Auswahl und Infofeld */
+  var selected = -1;
+  var elKicker = document.getElementById('info-kicker');
+  var elTitle = document.getElementById('info-title');
+  var elText = document.getElementById('info-text');
+  var elRes = document.getElementById('info-res');
+  var listEl = document.getElementById('layer-list');
+  var listBtns = [];
+
+  LAYERS.forEach(function (L, i) {
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'layer-btn'; b.id = 'layer-' + i; b.setAttribute('aria-pressed', 'false');
+    var sw = document.createElement('span'); sw.className = 'swatch';
+    sw.style.background = '#' + ('000000' + L.color.toString(16)).slice(-6);
+    var tx = document.createElement('span'); tx.textContent = L.name;
+    b.appendChild(sw); b.appendChild(tx);
+    b.addEventListener('click', function () { select(selected === i ? -1 : i); });
+    li.appendChild(b); listEl.appendChild(li); listBtns.push(b);
+  });
+
+  var hl = new T.Color(HIGHLIGHT);
+  function applySelection() {
+    mats.forEach(function (arr, i) {
+      var sel = selected === i, dim = selected !== -1 && !sel;
+      arr.forEach(function (m) {
+        if (!m.userData.base) m.userData.base = m.color.clone();
+        m.color.copy(m.userData.base);
+        if (sel) m.color.lerp(hl, 0.6);
+        m.emissive.set(sel ? HIGHLIGHT : 0x000000);
+        m.emissiveIntensity = sel ? 0.25 : 0;
+        m.transparent = dim; m.opacity = dim ? 0.16 : 1; m.depthWrite = !dim;
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  function select(i) {
+    selected = i;
+    applySelection();
+    canvas.setAttribute('data-selected', String(i));
+    listBtns.forEach(function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+    if (i === -1) {
+      elKicker.textContent = 'Keine Schicht gewählt';
+      elTitle.textContent = 'Tippe eine Schicht an';
+      elText.textContent = 'Zieh den Chip zum Drehen. Beim Antippen wird eine Schicht markiert, die anderen werden blasser.';
+      elRes.hidden = true;
+    } else {
+      elKicker.textContent = 'Schicht ' + (i + 1) + ' von ' + LAYERS.length;
+      elTitle.textContent = LAYERS[i].name;
+      elText.textContent = LAYERS[i].text;
+      elRes.hidden = false;
+    }
+  }
+
+  /* Antippen und Ziehen */
+  var ray = new T.Raycaster(), ndc = new T.Vector2();
+  function pick(ev) {
+    var r = canvas.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    var hits = ray.intersectObjects(root.children, true);
+    for (var k = 0; k < hits.length; k++) {
+      var o = hits[k].object;
+      while (o && o.userData.layer === undefined) o = o.parent;
+      if (o) return o.userData.layer;
+    }
+    return -1;
+  }
+
+  var hint = document.getElementById('hint');
+  var dragging = false, sx = 0, sy = 0, lx = 0, ly = 0, st = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    dragging = true; sx = lx = e.clientX; sy = ly = e.clientY; st = performance.now();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    root.rotation.y += (e.clientX - lx) * 0.01;
+    root.rotation.x = Math.max(-0.35, Math.min(0.6, root.rotation.x + (e.clientY - ly) * 0.006));
+    lx = e.clientX; ly = e.clientY;
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    var moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+    if (e.type === 'pointerup' && moved < 8 && performance.now() - st < 600) {
+      var hit = pick(e);
+      select(hit === selected ? -1 : hit);
+    }
+    hint.classList.add('gone');
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  /* Steuerung */
+  var t = 0, target = 0, userToggled = false, spin = !reduce;
+  var btnExplode = document.getElementById('btn-explode');
+  var btnSpin = document.getElementById('btn-spin');
+  function setTarget(v) { target = v; btnExplode.textContent = v === 1 ? 'Zusammenfügen' : 'Auseinanderfahren'; }
+  btnExplode.addEventListener('click', function () { userToggled = true; setTarget(target === 1 ? 0 : 1); });
+  function setSpin(v) { spin = v; btnSpin.textContent = 'Drehen: ' + (v ? 'an' : 'aus'); btnSpin.setAttribute('aria-pressed', String(v)); }
+  btnSpin.addEventListener('click', function () { setSpin(!spin); });
+  setSpin(spin);
+  if (!reduce) setTimeout(function () { if (!userToggled) setTarget(1); }, 1100);
+
+  /* Größe */
+  var dist = 10.5;
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    dist = Math.max(9.6, 3.1 / (0.325 * camera.aspect));
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  resize();
+
+  /* Schleife */
+  var last = performance.now(), frames = 0, fpsT = last, fpsEl = document.getElementById('fps');
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    t += (target - t) * (1 - Math.exp(-dt * (reduce ? 30 : 4.2)));
+    if (Math.abs(target - t) < 0.0005) t = target;
+    for (var i = 0; i < groups.length; i++) groups[i].position.y = LAYERS[i].base + (LAYERS.length - 1 - i) * STEP * t;
+    var cy = 0.15 + 1.6 * t;
+    camera.position.set(0, cy + dist * Math.sin(0.36), dist * Math.cos(0.36));
+    camera.lookAt(0, cy, 0);
+    if (spin && selected === -1 && !dragging) root.rotation.y += dt * 0.3;
+    renderer.render(scene, camera);
+    frames++;
+    if (now - fpsT > 600) { fpsEl.textContent = Math.round(frames * 1000 / (now - fpsT)) + ' FPS'; frames = 0; fpsT = now; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
