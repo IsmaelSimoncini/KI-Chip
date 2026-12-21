@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>KI-Chip – AR-Vorschau</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&display=swap">
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    /* Button zur Webseite: erscheint, sobald das Plakat erkannt wurde */
+    #cta {
+      position: fixed; left: 50%; bottom: max(32px, env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%); z-index: 10; display: none;
+      padding: 16px 28px; border-radius: 999px;
+      background: #D9531A; color: #fff;
+      font: 600 17px/1 'Inter', system-ui, sans-serif;
+      text-decoration: none; white-space: nowrap;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    }
+    /* Ausweg für alle, die die Kamera nicht freigeben wollen */
+    #skip {
+      position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); right: 14px; z-index: 10;
+      padding: 8px 12px; border-radius: 8px;
+      background: rgba(0,0,0,0.55); color: #fff;
+      font: 500 14px 'Inter', system-ui, sans-serif; text-decoration: none;
+    }
+  </style>
+  <script>
+    /* ============================================================
+       EINSTELLUNGEN – nur hier musst du später etwas ändern
+       ============================================================ */
+
+    // Wohin der Button führt (deine bestehende Chip-Seite im selben Ordner)
+    var WEBSEITE = 'index.html';
+
+    // Leer lassen = Platzhalter-Chip aus der Webseite wird gezeigt.
+    // Später für dein Blender-Modell z. B. './modell.glb' eintragen.
+    var MODELL_URL = '';
+
+    // Größe des Chips auf dem Plakat (1 = so breit wie das Plakat)
+    var GROESSE = 0.2;
+
+    /* ============================================================ */
+
+    // Platzhalter-Chip: gleiche sechs Schichten wie in index.html
+    AFRAME.registerComponent('ki-chip', {
+      init: function () {
+        if (MODELL_URL) { this.el.setAttribute('gltf-model', MODELL_URL); return; }
+
+        var T = AFRAME.THREE;
+        var LAYERS = [
+          { color: 0xB9C1CA, detail: 0xD6DCE2, base: 0.37 },  // Kühldeckel
+          { color: 0x7E8A98, base: 0.275 },                   // Wärmeleitschicht
+          { color: 0x34456B, detail: 0x6C8AD6, base: 0.20 },  // Rechen-Die
+          { color: 0x2F8090, base: 0.21 },                    // Speicher-Stapel
+          { color: 0xB08D57, base: 0.105 },                   // Interposer
+          { color: 0x2D6A4F, detail: 0x1E2328, base: 0.0 }    // Substrat
+        ];
+        function mk(c) { return new T.MeshStandardMaterial({ color: c, metalness: 0.4, roughness: 0.5 }); }
+        function addBox(g, m, w, h, d, x, y, z) {
+          var mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+          mesh.position.set(x || 0, y || 0, z || 0);
+          g.add(mesh);
+        }
+
+        var root = new T.Group();
+        var groups = [];
+        LAYERS.forEach(function (L, i) {
+          var g = new T.Group();
+          var m = mk(L.color), m2 = L.detail ? mk(L.detail) : null;
+          var x, z;
+          if (i === 0) {
+            addBox(g, m, 3.2, 0.16, 2.4, 0, 0, 0);
+            addBox(g, m2, 2.2, 0.06, 1.6, 0, 0.11, 0);
+          } else if (i === 1) {
+            addBox(g, m, 1.7, 0.03, 1.7, 0, 0, 0);
+          } else if (i === 2) {
+            addBox(g, m, 1.5, 0.12, 1.5, 0, 0, 0);
+            for (x = -0.51; x < 0.6; x += 0.34) for (z = -0.51; z < 0.6; z += 0.34) addBox(g, m2, 0.26, 0.03, 0.26, x, 0.075, z);
+          } else if (i === 3) {
+            [-1.35, 1.35].forEach(function (px) { [-0.45, 0.45].forEach(function (pz) { addBox(g, m, 0.55, 0.14, 0.75, px, 0, pz); }); });
+          } else if (i === 4) {
+            addBox(g, m, 3.8, 0.07, 2.4, 0, 0, 0);
+          } else {
+            addBox(g, m, 4.4, 0.14, 3.0, 0, 0, 0);
+            [-2.05, 2.05].forEach(function (px) { [-1.1, -0.4, 0.4, 1.1].forEach(function (pz) { addBox(g, m2, 0.18, 0.08, 0.1, px, 0.11, pz); }); });
+          }
+          g.position.y = L.base;
+          root.add(g);
+          groups.push(g);
+        });
+
+        this.LAYERS = LAYERS;
+        this.groups = groups;
+        this.root = root;
+        this.el.setObject3D('mesh', root);
+      },
+
+      // Teaser-Animation: Chip dreht sich langsam und fährt in einer Schleife auseinander und wieder zusammen
+      tick: function (time, dt) {
+        if (!this.root) return;
+        var STEP = 0.62, CYCLE = 6;
+        var p = (time / 1000) % CYCLE;
+        var e;
+        if (p < 1) e = 0;
+        else if (p < 2.5) e = (p - 1) / 1.5;
+        else if (p < 4) e = 1;
+        else if (p < 5.5) e = 1 - (p - 4) / 1.5;
+        else e = 0;
+        e = e * e * (3 - 2 * e); // weich ein- und ausblenden
+        for (var i = 0; i < this.groups.length; i++) {
+          this.groups[i].position.y = this.LAYERS[i].base + (this.LAYERS.length - 1 - i) * STEP * e;
+        }
+        this.root.rotation.y += (dt || 16) * 0.0004;
+      }
+    });
+  </script>
+</head>
+<body>
+  <a id="cta" href="index.html">Chip erkunden →</a>
+  <a id="skip" href="index.html">Ohne AR weiter</a>
+
+  <a-scene mindar-image="imageTargetSrc: ./poster.mind;"
+           color-space="sRGB" renderer="colorManagement: true; antialias: true"
+           vr-mode-ui="enabled: false"
+           device-orientation-permission-ui="enabled: false">
+
+    <a-camera position="0 0 0" look-controls="enabled: false"
+              cursor="fuse: false; rayOrigin: mouse;"
+              raycaster="far: 10000; objects: .clickable"></a-camera>
+
+    <a-entity light="type: hemisphere; color: #ffffff; groundColor: #4a5563; intensity: 1.0"></a-entity>
+    <a-entity light="type: directional; color: #ffffff; intensity: 0.9" position="1 2 3"></a-entity>
+
+    <a-entity id="target" mindar-image-target="targetIndex: 0">
+      <!-- Chip liegt flach auf dem Plakat und fährt zur Kamera hin auseinander -->
+      <a-entity id="chip" class="clickable" ki-chip rotation="90 0 0" position="0 0 0.02"></a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    var cta = document.getElementById('cta');
+    var skip = document.getElementById('skip');
+    var chip = document.getElementById('chip');
+    cta.href = WEBSEITE;
+    skip.href = WEBSEITE;
+    chip.setAttribute('scale', GROESSE + ' ' + GROESSE + ' ' + GROESSE);
+
+    // Button einblenden, sobald das Plakat erkannt wird (bleibt danach sichtbar)
+    document.getElementById('target').addEventListener('targetFound', function () {
+      cta.style.display = 'block';
+    });
+
+    // Wer direkt auf den Chip tippt, landet auch auf der Webseite
+    chip.addEventListener('click', function () {
+      window.location.href = WEBSEITE;
+    });
+  </script>
+</body>
+</html>
