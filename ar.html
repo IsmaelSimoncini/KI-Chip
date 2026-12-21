@@ -203,7 +203,11 @@
 <body>
 
   <!-- Leichte Grundglättung der Plakat-Erkennung; die eigentliche Beruhigung macht "sanft-folgen" -->
-  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.001; filterBeta: 1;"
+  <!-- uiScanning: no  = kein Such-Rahmen mit Balken (Erkennung läuft trotzdem im ganzen Kamerabild)
+       missTolerance      = so viele Kamerabilder darf das Plakat "verloren" gehen, bevor Chip und Button verschwinden
+                            (30 ≈ 1 Sekunde; größer = verschwindet seltener beim Bewegen)
+       warmupTolerance    = nach so vielen Bildern erscheint der Chip (kleiner = erscheint schneller) -->
+  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.001; filterBeta: 1; uiScanning: no; missTolerance: 30; warmupTolerance: 3;"
            color-space="sRGB" renderer="colorManagement: true; antialias: true"
            vr-mode-ui="enabled: false"
            device-orientation-permission-ui="enabled: false">
