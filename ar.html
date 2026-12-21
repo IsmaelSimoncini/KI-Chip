@@ -49,7 +49,11 @@
 
     // Testhilfe: drei dünne Stäbe ragen aus dem Plakat. Schaust du von der Seite,
     // müssen sie schräg aussehen – dann stimmt die Raumerkennung. Für die Präsentation auf false setzen.
-    var TEST_STAEBE = true;
+    var TEST_STAEBE = false;
+
+    // Ruhe der Bewegung: kleiner = ruhiger und weicher, größer = folgt schneller.
+    // 6 ist ein guter Mittelweg. Bei Ruckeln kleiner (z. B. 4), wenn es zu träge wirkt größer (z. B. 9).
+    var NACHFUEHRUNG = 6;
 
     /* ============================================================ */
 
@@ -139,6 +143,36 @@
       }
     });
 
+    // Sanfte Nachführung: übernimmt die Lage des Plakats und gleitet weich dorthin
+    AFRAME.registerComponent('sanft-folgen', {
+      schema: { ziel: { type: 'selector' } },
+      init: function () {
+        var T = AFRAME.THREE;
+        this.pos = new T.Vector3(); this.quat = new T.Quaternion(); this.scl = new T.Vector3();
+        this.sichtbar = false;
+        this.el.object3D.visible = false;
+      },
+      tick: function (time, dt) {
+        var ziel = this.data.ziel && this.data.ziel.object3D;
+        if (!ziel) return;
+        var o = this.el.object3D;
+        if (!ziel.visible) { o.visible = false; this.sichtbar = false; return; }
+        ziel.updateMatrixWorld(true);
+        ziel.matrixWorld.decompose(this.pos, this.quat, this.scl);
+        if (!this.sichtbar) {
+          // beim ersten Erkennen direkt an die richtige Stelle springen
+          o.position.copy(this.pos); o.quaternion.copy(this.quat); o.scale.copy(this.scl);
+          this.sichtbar = true;
+        } else {
+          var k = 1 - Math.exp(-(dt || 16) / 1000 * NACHFUEHRUNG);
+          o.position.lerp(this.pos, k);
+          o.quaternion.slerp(this.quat, k);
+          o.scale.lerp(this.scl, k);
+        }
+        o.visible = true;
+      }
+    });
+
     // Schwebender AR-Button: abgerundete Fläche mit Text, als Bild auf eine Ebene gelegt
     AFRAME.registerComponent('ar-button', {
       init: function () {
@@ -176,10 +210,8 @@
 <body>
   <a id="skip" href="index.html">Ohne AR weiter</a>
 
-  <!-- filterMinCF / filterBeta: Glättung gegen Zittern.
-       Kleinere Werte = ruhiger, aber das Modell reagiert träger auf Bewegungen.
-       Zu stark geglättet bleibt der Chip in der alten Ausrichtung "hängen". -->
-  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.001; filterBeta: 10;"
+  <!-- Leichte Grundglättung der Plakat-Erkennung; die eigentliche Beruhigung macht "sanft-folgen" -->
+  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.001; filterBeta: 1;"
            color-space="sRGB" renderer="colorManagement: true; antialias: true"
            vr-mode-ui="enabled: false"
            device-orientation-permission-ui="enabled: false">
@@ -193,7 +225,11 @@
 
     <!-- Alles in diesem Block ist fest am Plakat verankert:
          Wer die Kamera hebt, senkt oder seitlich hält, sieht Chip und Button aus diesem Winkel. -->
-    <a-entity id="target" mindar-image-target="targetIndex: 0">
+    <!-- Unsichtbarer Anker: liefert nur die erkannte Lage des Plakats -->
+    <a-entity id="target" mindar-image-target="targetIndex: 0"></a-entity>
+
+    <!-- Chip und Button gleiten weich hinter der Plakat-Lage her, statt jedes Zittern mitzumachen -->
+    <a-entity id="anker" sanft-folgen="ziel: #target">
       <a-entity id="chip" class="clickable" ki-chip></a-entity>
       <a-entity id="button" class="clickable" ar-button></a-entity>
       <a-entity id="teststaebe"></a-entity>
