@@ -217,8 +217,7 @@
            device-orientation-permission-ui="enabled: false">
 
     <a-camera position="0 0 0" look-controls="enabled: false"
-              cursor="fuse: false; rayOrigin: mouse;"
-              raycaster="far: 10000; objects: .clickable"></a-camera>
+></a-camera>
 
     <a-entity light="type: hemisphere; color: #ffffff; groundColor: #4a5563; intensity: 1.0"></a-entity>
     <a-entity light="type: directional; color: #ffffff; intensity: 0.9" position="1 2 3"></a-entity>
@@ -265,8 +264,45 @@
 
     // Antippen von Button oder Chip führt zur Webseite
     function weiter() { window.location.href = WEBSEITE; }
-    btn.addEventListener('click', weiter);
-    chip.addEventListener('click', weiter);
+
+    // Eigene Tipp-Erkennung: prüft, ob der Finger auf Button oder Chip im Bild trifft.
+    // Funktioniert unabhängig von der Plakat-Erkennung und mit etwas Spielraum um den Button.
+    var SPIELRAUM = 24; // Pixel Toleranz rund um Button und Chip
+    function bildschirmBox(el) {
+      var T = AFRAME.THREE;
+      var scene = document.querySelector('a-scene');
+      var cam = scene.camera, canvas = scene.canvas;
+      var obj = el.getObject3D('mesh');
+      if (!cam || !canvas || !obj) return null;
+      var anker = document.getElementById('anker').object3D;
+      if (!anker.visible) return null;
+      obj.updateMatrixWorld(true);
+      var box = new T.Box3().setFromObject(obj);
+      if (box.isEmpty()) return null;
+      var r = canvas.getBoundingClientRect();
+      var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      var v = new T.Vector3();
+      for (var i = 0; i < 8; i++) {
+        v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+        v.project(cam);
+        var x = r.left + (v.x + 1) / 2 * r.width;
+        var y = r.top + (1 - v.y) / 2 * r.height;
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+      return { l: minX - SPIELRAUM, r: maxX + SPIELRAUM, t: minY - SPIELRAUM, b: maxY + SPIELRAUM };
+    }
+    function getroffen(el, x, y) {
+      var b = bildschirmBox(el);
+      return b && x >= b.l && x <= b.r && y >= b.t && y <= b.b;
+    }
+    var startX = 0, startY = 0;
+    window.addEventListener('pointerdown', function (e) { startX = e.clientX; startY = e.clientY; }, true);
+    window.addEventListener('pointerup', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#skip')) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) return; // war ein Wischen, kein Tippen
+      if (getroffen(btn, e.clientX, e.clientY) || getroffen(chip, e.clientX, e.clientY)) weiter();
+    }, true);
   </script>
 </body>
 </html>
