@@ -8,7 +8,8 @@
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    /* Kein Hintergrund setzen: er würde im Safari das Kamerabild verdecken */
+    html, body { margin: 0; height: 100%; overflow: hidden; }
     /* Button zur Webseite: erscheint, sobald das Plakat erkannt wurde */
     #cta {
       position: fixed; left: 50%; bottom: max(32px, env(safe-area-inset-bottom, 0px));
@@ -39,8 +40,15 @@
     // Später für dein Blender-Modell z. B. './modell.glb' eintragen.
     var MODELL_URL = '';
 
-    // Größe des Chips auf dem Plakat (1 = so breit wie das Plakat)
-    var GROESSE = 0.2;
+    // Größe des Chips (1 = Chip-Unterseite so breit wie ca. 4 Plakate; 0.13 ≈ halbe Plakatbreite)
+    var GROESSE = 0.13;
+
+    // Neigung des Chips in Grad: 90 = flach aufs Plakat gelegt (Draufsicht),
+    // 0 = hochkant. 55 ergibt die schräge Ansicht wie bei Artivive.
+    var NEIGUNG = 55;
+
+    // Wie weit der Chip vor dem Plakat schwebt (1 = eine Plakatbreite)
+    var ABSTAND = 0.15;
 
     /* ============================================================ */
 
@@ -122,7 +130,8 @@
   <a id="cta" href="index.html">Chip erkunden →</a>
   <a id="skip" href="index.html">Ohne AR weiter</a>
 
-  <a-scene mindar-image="imageTargetSrc: ./poster.mind;"
+  <!-- filterMinCF / filterBeta glätten das Zittern des Modells -->
+  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.0001; filterBeta: 0.001;"
            color-space="sRGB" renderer="colorManagement: true; antialias: true"
            vr-mode-ui="enabled: false"
            device-orientation-permission-ui="enabled: false">
@@ -136,7 +145,7 @@
 
     <a-entity id="target" mindar-image-target="targetIndex: 0">
       <!-- Chip liegt flach auf dem Plakat und fährt zur Kamera hin auseinander -->
-      <a-entity id="chip" class="clickable" ki-chip rotation="90 0 0" position="0 0 0.02"></a-entity>
+      <a-entity id="chip" class="clickable" ki-chip></a-entity>
     </a-entity>
   </a-scene>
 
@@ -147,6 +156,8 @@
     cta.href = WEBSEITE;
     skip.href = WEBSEITE;
     chip.setAttribute('scale', GROESSE + ' ' + GROESSE + ' ' + GROESSE);
+    chip.setAttribute('rotation', NEIGUNG + ' 0 0');
+    chip.setAttribute('position', '0 0 ' + ABSTAND);
 
     // Button einblenden, sobald das Plakat erkannt wird (bleibt danach sichtbar)
     document.getElementById('target').addEventListener('targetFound', function () {
