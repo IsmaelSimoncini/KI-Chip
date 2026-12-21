@@ -4,33 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>KI-Chip – AR-Vorschau</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&display=swap">
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
     /* Kein Hintergrund setzen: er würde im Safari das Kamerabild verdecken */
     html, body { margin: 0; height: 100%; overflow: hidden; }
-    /* Button zur Webseite: erscheint, sobald das Plakat erkannt wurde */
-    #cta {
-      position: fixed; left: 50%; bottom: max(32px, env(safe-area-inset-bottom, 0px));
-      transform: translateX(-50%); z-index: 10; display: none;
-      padding: 16px 28px; border-radius: 999px;
-      background: #D9531A; color: #fff;
-      font: 600 17px/1 'Inter', system-ui, sans-serif;
-      text-decoration: none; white-space: nowrap;
-      box-shadow: 0 6px 24px rgba(0,0,0,0.35);
-    }
     /* Ausweg für alle, die die Kamera nicht freigeben wollen */
     #skip {
       position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); right: 14px; z-index: 10;
       padding: 8px 12px; border-radius: 8px;
       background: rgba(0,0,0,0.55); color: #fff;
-      font: 500 14px 'Inter', system-ui, sans-serif; text-decoration: none;
+      font: 500 14px system-ui, -apple-system, sans-serif; text-decoration: none;
     }
   </style>
   <script>
     /* ============================================================
        EINSTELLUNGEN – nur hier musst du später etwas ändern
+       Maßeinheit: 1 = eine Plakatbreite. Der Mittelpunkt des
+       Plakats ist 0 / 0. Plus-Werte bei HOEHE = nach oben.
        ============================================================ */
 
     // Wohin der Button führt (deine bestehende Chip-Seite im selben Ordner)
@@ -40,15 +31,17 @@
     // Später für dein Blender-Modell z. B. './modell.glb' eintragen.
     var MODELL_URL = '';
 
-    // Größe des Chips (1 = Chip-Unterseite so breit wie ca. 4 Plakate; 0.13 ≈ halbe Plakatbreite)
-    var GROESSE = 0.13;
+    // Chip
+    var GROESSE  = 0.12;   // größer = größerer Chip
+    var CHIP_HOEHE = -0.12; // wo die Unterseite des Chips sitzt (nach oben/unten)
+    var ABSTAND  = 0.2;    // wie weit Chip und Button vor dem Plakat schweben
+    var DREHEN   = false;  // true = Chip dreht sich langsam um sich selbst
 
-    // Neigung des Chips in Grad: 90 = flach aufs Plakat gelegt (Draufsicht),
-    // 0 = hochkant. 55 ergibt die schräge Ansicht wie bei Artivive.
-    var NEIGUNG = 55;
-
-    // Wie weit der Chip vor dem Plakat schwebt (1 = eine Plakatbreite)
-    var ABSTAND = 0.15;
+    // Button
+    var BUTTON_TEXT   = 'Chip erkunden →';
+    var BUTTON_BREITE = 0.5;    // Breite des Buttons
+    var BUTTON_HOEHE  = -0.27;  // Position unter dem Chip
+    var BUTTON_FARBE  = '#D9531A';
 
     /* ============================================================ */
 
@@ -106,7 +99,7 @@
         this.el.setObject3D('mesh', root);
       },
 
-      // Teaser-Animation: Chip dreht sich langsam und fährt in einer Schleife auseinander und wieder zusammen
+      // Teaser-Animation: Schichten fahren in einer Schleife nach oben auseinander und wieder zusammen
       tick: function (time, dt) {
         if (!this.root) return;
         var STEP = 0.62, CYCLE = 6;
@@ -121,13 +114,45 @@
         for (var i = 0; i < this.groups.length; i++) {
           this.groups[i].position.y = this.LAYERS[i].base + (this.LAYERS.length - 1 - i) * STEP * e;
         }
-        this.root.rotation.y += (dt || 16) * 0.0004;
+        if (DREHEN) this.root.rotation.y += (dt || 16) * 0.0004;
+      }
+    });
+
+    // Schwebender AR-Button: abgerundete Fläche mit Text, als Bild auf eine Ebene gelegt
+    AFRAME.registerComponent('ar-button', {
+      init: function () {
+        var T = AFRAME.THREE;
+        var W = 1024, H = 256, r = H / 2;
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = BUTTON_FARBE;
+        ctx.beginPath();
+        ctx.moveTo(r, 0); ctx.lineTo(W - r, 0); ctx.arc(W - r, r, r, -Math.PI / 2, Math.PI / 2);
+        ctx.lineTo(r, H); ctx.arc(r, r, r, Math.PI / 2, Math.PI * 1.5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '600 104px system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(BUTTON_TEXT, W / 2, H / 2 + 6);
+
+        var tex = new T.CanvasTexture(c);
+        if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace; else tex.encoding = T.sRGBEncoding;
+        var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.DoubleSide });
+        var mesh = new T.Mesh(new T.PlaneGeometry(1, H / W), mat);
+        this.el.setObject3D('mesh', mesh);
+        this.mesh = mesh;
+      },
+      // leichtes Pulsieren, damit klar ist, dass man draufdrücken kann
+      tick: function (time) {
+        if (!this.mesh) return;
+        var s = 1 + 0.04 * Math.sin(time / 350);
+        this.mesh.scale.set(s, s, s);
       }
     });
   </script>
 </head>
 <body>
-  <a id="cta" href="index.html">Chip erkunden →</a>
   <a id="skip" href="index.html">Ohne AR weiter</a>
 
   <!-- filterMinCF / filterBeta glätten das Zittern des Modells -->
@@ -143,31 +168,33 @@
     <a-entity light="type: hemisphere; color: #ffffff; groundColor: #4a5563; intensity: 1.0"></a-entity>
     <a-entity light="type: directional; color: #ffffff; intensity: 0.9" position="1 2 3"></a-entity>
 
+    <!-- Alles in diesem Block ist fest am Plakat verankert:
+         Wer die Kamera hebt, senkt oder seitlich hält, sieht Chip und Button aus diesem Winkel. -->
     <a-entity id="target" mindar-image-target="targetIndex: 0">
-      <!-- Chip liegt flach auf dem Plakat und fährt zur Kamera hin auseinander -->
       <a-entity id="chip" class="clickable" ki-chip></a-entity>
+      <a-entity id="button" class="clickable" ar-button></a-entity>
     </a-entity>
   </a-scene>
 
   <script>
-    var cta = document.getElementById('cta');
     var skip = document.getElementById('skip');
     var chip = document.getElementById('chip');
-    cta.href = WEBSEITE;
+    var btn = document.getElementById('button');
     skip.href = WEBSEITE;
+
+    // Chip steht aufrecht vor dem Plakat, frontal in der Seitenansicht
     chip.setAttribute('scale', GROESSE + ' ' + GROESSE + ' ' + GROESSE);
-    chip.setAttribute('rotation', NEIGUNG + ' 0 0');
-    chip.setAttribute('position', '0 0 ' + ABSTAND);
+    chip.setAttribute('position', '0 ' + CHIP_HOEHE + ' ' + ABSTAND);
+    chip.setAttribute('rotation', '0 0 0');
 
-    // Button einblenden, sobald das Plakat erkannt wird (bleibt danach sichtbar)
-    document.getElementById('target').addEventListener('targetFound', function () {
-      cta.style.display = 'block';
-    });
+    // Button schwebt darunter, in gleicher Tiefe
+    btn.setAttribute('scale', BUTTON_BREITE + ' ' + BUTTON_BREITE + ' ' + BUTTON_BREITE);
+    btn.setAttribute('position', '0 ' + BUTTON_HOEHE + ' ' + ABSTAND);
 
-    // Wer direkt auf den Chip tippt, landet auch auf der Webseite
-    chip.addEventListener('click', function () {
-      window.location.href = WEBSEITE;
-    });
+    // Antippen von Button oder Chip führt zur Webseite
+    function weiter() { window.location.href = WEBSEITE; }
+    btn.addEventListener('click', weiter);
+    chip.addEventListener('click', weiter);
   </script>
 </body>
 </html>
