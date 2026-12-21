@@ -37,6 +37,10 @@
     var ABSTAND  = 0.2;    // wie weit Chip und Button vor dem Plakat schweben
     var DREHEN   = false;  // true = Chip dreht sich langsam um sich selbst
 
+    // Blickwinkel auf den Chip – entspricht der Ansicht auf der Webseite (index.html)
+    var KIPPEN  = 27.5;    // Grad: wie stark man von oben auf den Chip schaut (0 = genau seitlich)
+    var SEITE   = -34;     // Grad: Drehung zur Seite (0 = genau frontal)
+
     // Button
     var BUTTON_TEXT   = 'Chip erkunden →';
     var BUTTON_BREITE = 0.5;    // Breite des Buttons
@@ -48,7 +52,16 @@
     // Platzhalter-Chip: gleiche sechs Schichten wie in index.html
     AFRAME.registerComponent('ki-chip', {
       init: function () {
-        if (MODELL_URL) { this.el.setAttribute('gltf-model', MODELL_URL); return; }
+        var D = Math.PI / 180;
+        if (MODELL_URL) {
+          this.el.setAttribute('gltf-model', MODELL_URL);
+          this.el.addEventListener('model-loaded', function (e) {
+            var m = e.target.getObject3D('mesh');
+            m.rotation.order = 'XYZ';
+            m.rotation.set(KIPPEN * D, SEITE * D, 0);
+          });
+          return;
+        }
 
         var T = AFRAME.THREE;
         var LAYERS = [
@@ -92,6 +105,10 @@
           root.add(g);
           groups.push(g);
         });
+
+        // gleiche Ansicht wie auf der Webseite: erst zur Seite drehen, dann zum Betrachter kippen
+        root.rotation.order = 'XYZ';
+        root.rotation.set(KIPPEN * D, SEITE * D, 0);
 
         this.LAYERS = LAYERS;
         this.groups = groups;
@@ -185,7 +202,6 @@
     // Chip steht aufrecht vor dem Plakat, frontal in der Seitenansicht
     chip.setAttribute('scale', GROESSE + ' ' + GROESSE + ' ' + GROESSE);
     chip.setAttribute('position', '0 ' + CHIP_HOEHE + ' ' + ABSTAND);
-    chip.setAttribute('rotation', '0 0 0');
 
     // Button schwebt darunter, in gleicher Tiefe
     btn.setAttribute('scale', BUTTON_BREITE + ' ' + BUTTON_BREITE + ' ' + BUTTON_BREITE);
