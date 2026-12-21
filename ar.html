@@ -296,13 +296,32 @@
       var b = bildschirmBox(el);
       return b && x >= b.l && x <= b.r && y >= b.t && y <= b.b;
     }
-    var startX = 0, startY = 0;
-    window.addEventListener('pointerdown', function (e) { startX = e.clientX; startY = e.clientY; }, true);
-    window.addEventListener('pointerup', function (e) {
-      if (e.target && e.target.closest && e.target.closest('#skip')) return;
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) return; // war ein Wischen, kein Tippen
-      if (getroffen(btn, e.clientX, e.clientY) || getroffen(chip, e.clientX, e.clientY)) weiter();
-    }, true);
+    // Chip: genaue Prüfung auf die sichtbaren Teile (ohne Spielraum)
+    var strahl = new AFRAME.THREE.Raycaster();
+    function chipGetroffen(x, y) {
+      var scene = document.querySelector('a-scene');
+      var cam = scene.camera, canvas = scene.canvas, obj = chip.getObject3D('mesh');
+      if (!cam || !canvas || !obj || !document.getElementById('anker').object3D.visible) return false;
+      var r = canvas.getBoundingClientRect();
+      var ndc = new AFRAME.THREE.Vector2((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      strahl.setFromCamera(ndc, cam);
+      return strahl.intersectObject(obj, true).length > 0;
+    }
+
+    // Tippen auf allen Wegen abfangen, die Browser melden (iPhone-Safari nutzt teils nur Touch-Events)
+    var startX = 0, startY = 0, unterwegs = false;
+    function start(x, y) { startX = x; startY = y; }
+    function ende(x, y, ziel) {
+      if (unterwegs) return;
+      if (ziel && ziel.closest && ziel.closest('#skip')) return;
+      if (Math.hypot(x - startX, y - startY) > 14) return; // war ein Wischen, kein Tippen
+      if (getroffen(btn, x, y) || chipGetroffen(x, y)) { unterwegs = true; weiter(); }
+    }
+    window.addEventListener('touchstart', function (e) { var t = e.changedTouches[0]; start(t.clientX, t.clientY); }, { capture: true, passive: true });
+    window.addEventListener('touchend', function (e) { var t = e.changedTouches[0]; ende(t.clientX, t.clientY, e.target); }, { capture: true, passive: true });
+    window.addEventListener('pointerdown', function (e) { start(e.clientX, e.clientY); }, true);
+    window.addEventListener('pointerup', function (e) { ende(e.clientX, e.clientY, e.target); }, true);
+    window.addEventListener('click', function (e) { start(e.clientX, e.clientY); ende(e.clientX, e.clientY, e.target); }, true);
   </script>
 </body>
 </html>
