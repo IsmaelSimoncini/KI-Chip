@@ -47,6 +47,10 @@
     var BUTTON_HOEHE  = -0.65;   // Position unter dem Chip
     var BUTTON_FARBE  = '#D9531A';
 
+    // Testhilfe: drei dünne Stäbe ragen aus dem Plakat. Schaust du von der Seite,
+    // müssen sie schräg aussehen – dann stimmt die Raumerkennung. Für die Präsentation auf false setzen.
+    var TEST_STAEBE = true;
+
     /* ============================================================ */
 
     // Platzhalter-Chip: gleiche sechs Schichten wie in index.html
@@ -172,8 +176,10 @@
 <body>
   <a id="skip" href="index.html">Ohne AR weiter</a>
 
-  <!-- filterMinCF / filterBeta glätten das Zittern des Modells -->
-  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.0001; filterBeta: 0.001;"
+  <!-- filterMinCF / filterBeta: Glättung gegen Zittern.
+       Kleinere Werte = ruhiger, aber das Modell reagiert träger auf Bewegungen.
+       Zu stark geglättet bleibt der Chip in der alten Ausrichtung "hängen". -->
+  <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.001; filterBeta: 10;"
            color-space="sRGB" renderer="colorManagement: true; antialias: true"
            vr-mode-ui="enabled: false"
            device-orientation-permission-ui="enabled: false">
@@ -190,6 +196,7 @@
     <a-entity id="target" mindar-image-target="targetIndex: 0">
       <a-entity id="chip" class="clickable" ki-chip></a-entity>
       <a-entity id="button" class="clickable" ar-button></a-entity>
+      <a-entity id="teststaebe"></a-entity>
     </a-entity>
   </a-scene>
 
@@ -206,6 +213,19 @@
     // Button schwebt darunter, in gleicher Tiefe
     btn.setAttribute('scale', BUTTON_BREITE + ' ' + BUTTON_BREITE + ' ' + BUTTON_BREITE);
     btn.setAttribute('position', '0 ' + BUTTON_HOEHE + ' ' + ABSTAND);
+
+    // Testhilfe: Stäbe links, Mitte, rechts auf dem Plakat, 0,2 Plakatbreiten lang, zur Kamera hin
+    if (TEST_STAEBE) {
+      var staebe = document.getElementById('teststaebe');
+      [-0.45, 0, 0.45].forEach(function (x) {
+        var s = document.createElement('a-entity');
+        s.setAttribute('geometry', 'primitive: cylinder; radius: 0.006; height: 0.2');
+        s.setAttribute('material', 'color: #00C2FF; shader: flat');
+        s.setAttribute('rotation', '90 0 0');
+        s.setAttribute('position', x + ' 0 0.1');
+        staebe.appendChild(s);
+      });
+    }
 
     // Antippen von Button oder Chip führt zur Webseite
     function weiter() { window.location.href = WEBSEITE; }
