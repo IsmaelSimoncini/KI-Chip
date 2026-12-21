@@ -9,13 +9,6 @@
   <style>
     /* Kein Hintergrund setzen: er würde im Safari das Kamerabild verdecken */
     html, body { margin: 0; height: 100%; overflow: hidden; }
-    /* Ausweg für alle, die die Kamera nicht freigeben wollen */
-    #skip {
-      position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); right: 14px; z-index: 10;
-      padding: 8px 12px; border-radius: 8px;
-      background: rgba(0,0,0,0.55); color: #fff;
-      font: 500 14px system-ui, -apple-system, sans-serif; text-decoration: none;
-    }
   </style>
   <script>
     /* ============================================================
@@ -208,7 +201,6 @@
   </script>
 </head>
 <body>
-  <a id="skip" href="index.html">Ohne AR weiter</a>
 
   <!-- Leichte Grundglättung der Plakat-Erkennung; die eigentliche Beruhigung macht "sanft-folgen" -->
   <a-scene mindar-image="imageTargetSrc: ./poster.mind; filterMinCF: 0.001; filterBeta: 1;"
@@ -236,10 +228,8 @@
   </a-scene>
 
   <script>
-    var skip = document.getElementById('skip');
     var chip = document.getElementById('chip');
     var btn = document.getElementById('button');
-    skip.href = WEBSEITE;
 
     // Chip steht aufrecht vor dem Plakat, frontal in der Seitenansicht
     chip.setAttribute('scale', GROESSE + ' ' + GROESSE + ' ' + GROESSE);
@@ -313,7 +303,6 @@
     function start(x, y) { startX = x; startY = y; }
     function ende(x, y, ziel) {
       if (unterwegs) return;
-      if (ziel && ziel.closest && ziel.closest('#skip')) return;
       if (Math.hypot(x - startX, y - startY) > 14) return; // war ein Wischen, kein Tippen
       if (getroffen(btn, x, y) || chipGetroffen(x, y)) { unterwegs = true; weiter(); }
     }
