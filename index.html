@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style></head><body>
-<title>Chip Schnelltest</title>
+<title>KI-Chip</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="claude:search" content="Kleine Testseite mit einem Platzhalter-KI-Chip aus sechs Schichten in 3D. Man kann den Chip drehen, die Schichten auseinanderfahren lassen und eine Schicht antippen, um sie zu markieren und ein Textfeld zu sehen. Gedacht zum Ausprobieren auf Handy und Tablet. Explosionsdiagramm, three.js-Prototyp.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
@@ -123,8 +123,7 @@
 <main class="wrap">
   <header>
     <p class="eyebrow">Prototyp mit Platzhalter-Modell</p>
-    <h1>Chip Schnelltest</h1>
-    <p class="lede">Sechs einfache Schichten statt deines Blender-Modells. Probiere auf Handy und Tablet aus, ob Auseinanderfahren, Antippen und Textfeld flüssig laufen.</p>
+    <h1>KI-Chip</h1>
   </header>
 
   <div class="layout">
@@ -341,7 +340,7 @@
   function setSpin(v) { spin = v; btnSpin.textContent = 'Drehen: ' + (v ? 'an' : 'aus'); btnSpin.setAttribute('aria-pressed', String(v)); }
   btnSpin.addEventListener('click', function () { setSpin(!spin); });
   setSpin(spin);
-  if (!reduce) setTimeout(function () { if (!userToggled) setTarget(1); }, 1100);
+  if (!reduce) setTimeout(function () { if (!userToggled) setTarget(1); }, 1200);
 
   /* Größe */
   var dist = 10.5;
@@ -366,7 +365,7 @@
     var cy = 0.15 + 1.6 * t;
     camera.position.set(0, cy + dist * Math.sin(0.36), dist * Math.cos(0.36));
     camera.lookAt(0, cy, 0);
-    if (spin && selected === -1 && !dragging) root.rotation.y += dt * 0.3;
+    if (spin && !dragging) root.rotation.y += dt * 0.3;
     renderer.render(scene, camera);
     frames++;
     if (now - fpsT > 600) { fpsEl.textContent = Math.round(frames * 1000 / (now - fpsT)) + ' FPS'; frames = 0; fpsT = now; }
